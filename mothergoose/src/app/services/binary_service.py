@@ -213,7 +213,7 @@ class DownloadGithub(Binary):  # type: ignore[attr-defined]
         name = self._binary_name
         repo = self._github_repo
         system = platform.system().lower()
-        if system == "linux":
+        if system == "linux" or system == "darwin":
             arch = (
                 "amd64"
                 if platform.machine().lower() in ("x86_64", "amd64")
@@ -252,7 +252,7 @@ class DownloadGithub(Binary):  # type: ignore[attr-defined]
         """Download the release archive and extract it into *extract_to*."""
         ver = self.version
         system = platform.system().lower()
-        arch = "amd64"
+        arch = "amd64" if platform.machine().lower() in ("x86_64", "amd64") else "arm64"
         if system == "windows":
             self.get_sha256_hash_of_bundle_from_github(
                 self.session,
@@ -273,7 +273,7 @@ class DownloadGithub(Binary):  # type: ignore[attr-defined]
             with zipfile.ZipFile(archive_path, "r") as zf:
                 zf.extractall(extract_to)
             os.remove(archive_path)
-        elif system == "linux":
+        elif system == "linux" or system == "darwin":
             self.get_sha256_hash_of_bundle_from_github(
                 self.session,
                 ver,
@@ -282,7 +282,10 @@ class DownloadGithub(Binary):  # type: ignore[attr-defined]
                 self._github_repo,
                 self._binary_name,
             )
-            archive_path = os.path.join(extract_to, f"{self._binary_name}.tar.gz")
+            archive_path = os.path.join(
+                extract_to,
+                f"{self._binary_name}.tar.gz",
+            )
             response = self.session.get(self.url)
             with open(archive_path, "wb") as fh:
                 fh.write(response.content)
@@ -444,7 +447,7 @@ class DownloadFromOtherSource(Binary):  # type: ignore[attr-defined]
             with zipfile.ZipFile(archive_path, "r") as zf:
                 zf.extractall(extract_to)
             os.remove(archive_path)
-        elif system == "linux":
+        elif system == "linux" or system == "darwin":
             archive_path = os.path.join(extract_to, f"{self._binary_name}.tar.gz")
             with open(archive_path, "wb") as fh:
                 fh.write(response.content)

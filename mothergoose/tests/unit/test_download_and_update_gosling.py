@@ -30,7 +30,10 @@ class GoslingDownloadGithub(DownloadGithub):
     """DownloadGithub pre-wired for Gosling CLI."""
 
     def __init__(
-        self, version=None, install_dir=None, github_repo="Polar-Gosling/gosling"
+        self,
+        version=None,
+        install_dir=None,
+        github_repo="Polar-Gosling/gosling",
     ):
         super().__init__(
             github_repo=github_repo,
@@ -43,7 +46,14 @@ class GoslingDownloadGithub(DownloadGithub):
 class GoslingDownloadFromOtherSource(DownloadFromOtherSource):
     """DownloadFromOtherSource pre-wired for Gosling CLI."""
 
-    def __init__(self, version, download_url, hash_sha256, install_dir=None, **kwargs):
+    def __init__(
+        self,
+        version,
+        download_url,
+        hash_sha256,
+        install_dir=None,
+        **kwargs,
+    ):
         super().__init__(
             version=version,
             download_url=download_url,
@@ -450,7 +460,9 @@ class TestGoslingDownloadGithubShasum:
                     m.get(url, content=archive_bytes)
                     with tempfile.TemporaryDirectory() as extract_to:
                         # Should not raise
-                        inst._download_and_extract(extract_to)  # pylint: disable=protected-access
+                        inst._download_and_extract(
+                            extract_to
+                        )  # pylint: disable=protected-access
 
     def test_sha256_verification_fails(self):
         """Download should raise RuntimeError when the injected hash does not match."""
@@ -472,7 +484,9 @@ class TestGoslingDownloadGithubShasum:
                     m.get(url, content=archive_bytes)
                     with tempfile.TemporaryDirectory() as extract_to:
                         with pytest.raises(RuntimeError):
-                            inst._download_and_extract(extract_to)  # pylint: disable=protected-access
+                            inst._download_and_extract(
+                                extract_to
+                            )  # pylint: disable=protected-access
 
 
 # ---------------------------------------------------------------------------
@@ -576,9 +590,9 @@ class TestGoslingUpdateGithubYDB:
         await operation.process()
         await operation.check_tables_exist()
 
-        assert operation.result[0].name == "gosling_version", (
-            "Table 'gosling_version' was not created."
-        )
+        assert (
+            operation.result[0].name == "gosling_version"
+        ), "Table 'gosling_version' was not created."
         assert operation.result[0].type == 2, "Created target is not a table."
 
     @pytest.mark.dependency(
@@ -603,7 +617,9 @@ class TestGoslingUpdateGithubYDB:
                 )
 
         await updater._upsert_data_ydb()  # pylint: disable=protected-access
-        result = await updater._select_version("github")  # pylint: disable=protected-access
+        result = await updater._select_version(
+            "github"
+        )  # pylint: disable=protected-access
 
         assert result is not None
         assert result[0][0].rows, "Expected rows in gosling_version after upsert."
@@ -619,7 +635,9 @@ class TestGoslingUpdateGithubYDB:
     ):
         """_select_version('github') should return the row with the correct version."""
         updater = GoslingUpdateGithub(gosling_ydb_schema)
-        result = await updater._select_version("github")  # pylint: disable=protected-access
+        result = await updater._select_version(
+            "github"
+        )  # pylint: disable=protected-access
 
         assert result is not None
         rows = result[0][0].rows
@@ -636,7 +654,9 @@ class TestGoslingUpdateGithubYDB:
     async def test_activation_sets_active_true(self, gosling_ydb_schema: YDBSchema):
         """An upserted row with active=True should be returned by _select_version."""
         updater = GoslingUpdateGithub(gosling_ydb_schema)
-        result = await updater._select_version("github")  # pylint: disable=protected-access
+        result = await updater._select_version(
+            "github"
+        )  # pylint: disable=protected-access
 
         assert result is not None
         rows = result[0][0].rows
@@ -649,14 +669,18 @@ class TestGoslingUpdateGithubYDB:
     async def test_deactivation_sets_active_false(self, gosling_ydb_schema: YDBSchema):
         """_deactivate_previous_versions() should mark all active rows as inactive."""
         updater = GoslingUpdateGithub(gosling_ydb_schema)
-        await updater._deactivate_previous_versions("github")  # pylint: disable=protected-access
+        await updater._deactivate_previous_versions(
+            "github"
+        )  # pylint: disable=protected-access
 
-        result = await updater._select_version("github")  # pylint: disable=protected-access
+        result = await updater._select_version(
+            "github"
+        )  # pylint: disable=protected-access
         # After deactivation no active rows should be returned for source='github'
         if result and result[0][0].rows:
-            assert len(result[0][0].rows) == 0, (
-                "Expected no active rows after deactivation."
-            )
+            assert (
+                len(result[0][0].rows) == 0
+            ), "Expected no active rows after deactivation."
 
     @pytest.mark.asyncio
     async def test_check_required_actions_returns_true_when_outdated(
@@ -668,9 +692,9 @@ class TestGoslingUpdateGithubYDB:
         with patch.object(updater, "_get_latest_version", return_value="99.99.99"):
             result = await updater.check_required_actions()
 
-        assert result is True, (
-            "Expected True when latest version is newer than current."
-        )
+        assert (
+            result is True
+        ), "Expected True when latest version is newer than current."
 
     @pytest.mark.asyncio
     async def test_check_required_actions_returns_false_when_current(
@@ -730,9 +754,9 @@ class TestGoslingUpdateOtherSourceYDB:
         )
         # Default __c_version is "0.0.0", max file version is also "0.0.0" → no update
         result = await updater.check_required_actions()
-        assert result is False, (
-            "Expected False when current version equals max file version."
-        )
+        assert (
+            result is False
+        ), "Expected False when current version equals max file version."
 
     @pytest.mark.asyncio
     async def test_download_available_versions_sorted(
@@ -760,6 +784,8 @@ class TestGoslingUpdateOtherSourceYDB:
             ],
         )
         versions = updater.download_available_versions()
-        assert versions == ["3.0.0", "2.0.0", "1.0.0"], (
-            f"Expected descending order, got: {versions}"
-        )
+        assert versions == [
+            "3.0.0",
+            "2.0.0",
+            "1.0.0",
+        ], f"Expected descending order, got: {versions}"

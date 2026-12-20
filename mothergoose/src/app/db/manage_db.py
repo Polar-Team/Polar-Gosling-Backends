@@ -3,9 +3,9 @@ Module for managing YDB and DynamoDB operations asynchronously.
 """
 
 import asyncio
-from typing import Any, TypeVar, Union
+from typing import Any, TypeVar
 
-import ydb.aio as YDBAsync
+from ydb.aio.query.pool import QuerySessionPool
 
 from app.model.audit_models import AuditLogsTableYDB
 from app.model.gosling_models import GoslingVersionTableYDB
@@ -18,16 +18,16 @@ from app.model.runners_models import (
     SyncHistoryTableYDB,
 )
 
-YDBTables = Union[
-    OpenTofuVersionTableYDB,
-    RunnersTableYDB,
-    EggConfigsTableYDB,
-    AuditLogsTableYDB,
-    SyncHistoryTableYDB,
-    DeploymentPlansTableYDB,
-    BinaryVersionsTableYDB,
-    GoslingVersionTableYDB,
-]
+YDBTables = (
+    OpenTofuVersionTableYDB
+    | RunnersTableYDB
+    | EggConfigsTableYDB
+    | AuditLogsTableYDB
+    | SyncHistoryTableYDB
+    | DeploymentPlansTableYDB
+    | BinaryVersionsTableYDB
+    | GoslingVersionTableYDB
+)
 
 
 V = TypeVar("V")
@@ -188,7 +188,7 @@ class AsyncYDBFunctionsCollections:
 
     @staticmethod
     async def tables_not_empty(  # type: ignore[no-any-unimported]
-        pool: YDBAsync.QuerySessionPool, tables: list[YDBTables]
+        pool: QuerySessionPool, tables: list[YDBTables]
     ) -> list[bool]:
         """
         Check if a table exists in the YDB database.
@@ -223,7 +223,7 @@ class AsyncYDBFunctionsCollections:
 
     @staticmethod
     async def create_tables(  # type: ignore[no-any-unimported]
-        pool: YDBAsync.QuerySessionPool, tables: list[YDBTables]
+        pool: QuerySessionPool, tables: list[YDBTables]
     ) -> None:
         """
         Create Tables the YDB database using the provided session pool.
@@ -243,7 +243,7 @@ class AsyncYDBFunctionsCollections:
 
     @staticmethod
     async def select_parameterized_query(  # type: ignore[no-any-unimported]
-        pool: YDBAsync.QuerySessionPool,
+        pool: QuerySessionPool,
         tables: list[YDBTables],
         selected_columns: list[str],
         searching_columns: list[str],
@@ -300,7 +300,7 @@ class AsyncYDBFunctionsCollections:
 
     @staticmethod
     async def upsert_query(  # type: ignore[no-any-unimported]
-        pool: YDBAsync.QuerySessionPool,
+        pool: QuerySessionPool,
         tables: list[YDBTables],
         table_name: str,
     ) -> Any:
@@ -326,18 +326,11 @@ class AsyncYDBFunctionsCollections:
 
         async with pool:
             result = await pool.execute_with_retries(query, parameters)
-        return (
-            result
-            if not isinstance(
-                result,
-                Exception,
-            )
-            else None
-        )
+        return result
 
     @staticmethod
     async def drop_tables(  # type: ignore[no-any-unimported]
-        pool: YDBAsync.QuerySessionPool, tables: list[YDBTables]
+        pool: QuerySessionPool, tables: list[YDBTables]
     ) -> None:
         """
         Create Tables the YDB database using the provided session pool.

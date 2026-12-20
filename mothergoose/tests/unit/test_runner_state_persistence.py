@@ -30,7 +30,7 @@ from app.db.ydb_connection import AsyncYDBOperations
 from app.db.manage_db import AsyncYDBFunctionsCollections
 
 
-@pytest_asyncio.fixture(scope="module", name="ydb_schema")
+@pytest_asyncio.fixture(scope="module", loop_scope="module", name="ydb_schema")
 async def ydb_schema(ydb_container):
     """Fixture to provide YDB configuration with runner tables."""
     config = YDBConfig(

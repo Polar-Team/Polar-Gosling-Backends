@@ -213,7 +213,7 @@ class DownloadGithub(Binary):  # type: ignore[attr-defined]
         name = self._binary_name
         repo = self._github_repo
         system = platform.system().lower()
-        if system == "linux" or system == "darwin":
+        if system in ("linux", "darwin"):
             arch = (
                 "amd64"
                 if platform.machine().lower() in ("x86_64", "amd64")
@@ -273,7 +273,7 @@ class DownloadGithub(Binary):  # type: ignore[attr-defined]
             with zipfile.ZipFile(archive_path, "r") as zf:
                 zf.extractall(extract_to)
             os.remove(archive_path)
-        elif system == "linux" or system == "darwin":
+        elif system in ("linux", "darwin"):
             self.get_sha256_hash_of_bundle_from_github(
                 self.session,
                 ver,
@@ -447,7 +447,7 @@ class DownloadFromOtherSource(Binary):  # type: ignore[attr-defined]
             with zipfile.ZipFile(archive_path, "r") as zf:
                 zf.extractall(extract_to)
             os.remove(archive_path)
-        elif system == "linux" or system == "darwin":
+        elif system in ("linux", "darwin"):
             archive_path = os.path.join(extract_to, f"{self._binary_name}.tar.gz")
             with open(archive_path, "wb") as fh:
                 fh.write(response.content)

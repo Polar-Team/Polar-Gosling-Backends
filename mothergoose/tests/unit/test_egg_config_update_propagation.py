@@ -35,7 +35,7 @@ from app.services.egg_service import EggService
 # ---------------------------------------------------------------------------
 
 
-@pytest_asyncio.fixture(scope="module", name="ydb_schema")
+@pytest_asyncio.fixture(scope="module", loop_scope="module", name="ydb_schema")
 async def ydb_schema(ydb_container):  # type: ignore[no-untyped-def]
     """Fixture providing a YDB schema with the egg_configs table."""
     config = YDBConfig(

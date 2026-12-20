@@ -16,7 +16,7 @@ from app.model.runners_models import (
     RunnersTableYDB,
     SyncHistoryTableYDB,
 )
-from app.schema.ydb_schemas import YDBConfig, YDBSchema
+from app.schema.ydb_schemas import YDBConfig, YDBCredentials, YDBSchema
 from app.util.base_logging import logger
 
 # Application metadata
@@ -122,7 +122,7 @@ DEFAULT_DATABASE_SCHEMA = YDBSchema(
 _ydb_schema_instance: YDBSchema | None = None
 
 
-def _create_production_credentials() -> object:
+def _create_production_credentials() -> YDBCredentials:  # type: ignore[no-any-unimported]
     """
     Create production YDB credentials based on environment configuration.
 
@@ -201,8 +201,7 @@ def _create_production_credentials() -> object:
         from ydb import StaticCredentials  # pylint: disable=import-outside-toplevel
 
         logger.info("Using static credentials for YDB connection (user: %s)", username)
-        # pylint: disable=no-value-for-parameter
-        return StaticCredentials(user=username, password=password)
+        return StaticCredentials.from_user_password(user=username, password=password)
 
     raise ValueError(
         f"Invalid MOTHERGOOSE_YDB_CREDENTIAL_TYPE: {credential_type}. "
@@ -270,7 +269,7 @@ def initialize_ydb_schema() -> YDBSchema:
 
     # Configure credentials
     if use_anonymous:
-        credentials = AnonymousCredentials()
+        credentials: YDBCredentials = AnonymousCredentials()  # type: ignore[no-any-unimported]
         logger.info("Using anonymous credentials for YDB connection")
     else:
         # Task 17: Production credentials implementation

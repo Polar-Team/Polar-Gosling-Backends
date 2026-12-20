@@ -14,6 +14,12 @@ from hypothesis import given, strategies as st
 from app.services.secret_manager import SecretMasker
 
 
+# Placeholder that SecretMasker emits for masked values. Generated secret
+# values must not be a substring of it (e.g. "***MASKE"), otherwise the
+# "secret does not appear in masked output" assertions can never hold.
+MASK_PLACEHOLDER = "***MASKED***"
+
+
 # Hypothesis strategies for generating test data
 class SecretMaskingStrategies:
     """Strategies for generating test data with secrets."""
@@ -29,7 +35,12 @@ class SecretMaskingStrategies:
         alphabet=secret_value_chars,
         min_size=8,
         max_size=64,
-    ).filter(lambda x: x and len(x.strip()) > 0)
+    ).filter(
+        lambda x: x
+        and len(x.strip()) > 0
+        and x not in MASK_PLACEHOLDER
+        and MASK_PLACEHOLDER not in x
+    )
 
     # Generate secret URIs
     secret_backends = st.sampled_from(["yc-lockbox", "aws-sm", "vault"])
@@ -180,8 +191,10 @@ def test_secret_value_masking_property(
     # Mask the log message
     masked = SecretMasker.mask_string(log_message)
 
-    # Verify secret value is masked
-    assert secret_value not in masked, (
+    # Verify secret value is masked. Check the quoted value specifically so a
+    # key name that happens to contain the secret (e.g. key "password") or the
+    # "***MASKED***" placeholder itself cannot produce a false positive.
+    assert f'"{secret_value}"' not in masked, (
         f"Original secret value should not appear in masked output: {masked}"
     )
 
@@ -233,11 +246,12 @@ def test_secret_dict_masking_property(
 
     Validates: Requirements 16.9
     """
-    # Skip test if any existing dictionary value equals the secret value
-    # (can't distinguish between secret and non-secret occurrences)
-    for value in data.values():
-        if value == secret_value:
-            return
+    # Skip test if the secret value already occurs inside an existing string
+    # value (can't distinguish between secret and non-secret occurrences)
+    if any(
+        isinstance(value, str) and secret_value in value for value in data.values()
+    ):
+        return
 
     # Add secret to dictionary
     data_with_secret = {**data, secret_key: secret_value}

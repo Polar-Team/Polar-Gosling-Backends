@@ -10,6 +10,7 @@ AWS handles rate limiting separately from the OpenAPI specification.
 from typing import Any
 
 import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 
 from app.util.base_logging import logger
 
@@ -199,8 +200,7 @@ class AWSUsagePlanManager:
                     burst_limit=burst,
                     rate_limit=rate,
                 )
-            # pylint: disable=broad-exception-caught
-            except Exception as exc:
+            except (BotoCoreError, ClientError) as exc:
                 logger.warning(
                     "Failed to set throttle for %s %s: %s",
                     http_method,

@@ -159,7 +159,7 @@ def egg_service(test_ydb_schema):
     return EggService(schema=test_ydb_schema)
 
 
-@pytest_asyncio.fixture(scope="module", autouse=True)
+@pytest_asyncio.fixture(scope="module", loop_scope="module", autouse=True)
 async def setup_ydb_tables(test_ydb_schema):
     """
     Create YDB tables before tests run.

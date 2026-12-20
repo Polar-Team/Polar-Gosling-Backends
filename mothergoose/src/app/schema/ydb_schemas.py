@@ -7,13 +7,22 @@ from typing import Optional, Union
 from pydantic import Field, field_validator
 from ydb import AccessTokenCredentials, AnonymousCredentials, StaticCredentials
 from ydb.iam.auth import MetadataUrlCredentials, ServiceAccountCredentials
-from ydb.oauth2_token_exchange import Oauth2TokenExchangeCredentials
+from ydb.oauth2_token_exchange.token_exchange import Oauth2TokenExchangeCredentials
 
 from app.model.audit_models import AuditModelYDB
 from app.model.gosling_models import GoslingModelYDB
 from app.model.opentofu_models import OpenTofuModelYDB
 from app.model.pydantic_base_models import PydanticBaseModelORM
 from app.model.runners_models import RunnerModelYDB
+
+YDBCredentials = Union[
+    ServiceAccountCredentials,
+    Oauth2TokenExchangeCredentials,
+    AnonymousCredentials,
+    AccessTokenCredentials,
+    StaticCredentials,
+    MetadataUrlCredentials,
+]
 
 
 class YDBConfig(PydanticBaseModelORM):
@@ -22,15 +31,9 @@ class YDBConfig(PydanticBaseModelORM):
     endpoint: str = Field(..., description="YDB endpoint URL")
     database: str = Field(..., description="YDB database name")
     pool_size: int = Field(10, description="Size of the session pools for YDB")
-    credentials: Optional[
-        ServiceAccountCredentials
-        | Oauth2TokenExchangeCredentials
-        | AnonymousCredentials
-        | AccessTokenCredentials
-        | StaticCredentials
-        | ServiceAccountCredentials
-        | MetadataUrlCredentials
-    ] = Field(None, description="Credentials for YDB connection (e.g., token)")
+    credentials: Optional[YDBCredentials] = Field(
+        None, description="Credentials for YDB connection (e.g., token)"
+    )
     root_certificates: Optional[str] = Field(
         None, description="Root certificates for secure connection (optional)"
     )

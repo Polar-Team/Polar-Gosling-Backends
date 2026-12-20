@@ -6,8 +6,8 @@ using aio library.
 from typing import Any, Callable, Optional
 
 from accessify import private
-from ydb import SchemeClient as YDBSchemeClient
 from ydb import aio as YDBAsync
+from ydb.aio.scheme import SchemeClient as YDBSchemeClient
 from ydb.issues import GenericError as AsyncGenericError
 
 from app.schema.ydb_schemas import YDBSchema
@@ -66,20 +66,27 @@ class AsyncYDBOperations:
             raise ValueError("Fail fast must be a boolean value.")
         self.__fail_fast = value
 
+    @property
+    def _root_certificates(self) -> bytes | None:
+        """Root certificates as bytes, as expected by the YDB driver."""
+        certificates = self.driver_config.root_certificates
+        return certificates.encode() if isinstance(certificates, str) else certificates
+
     async def check_tables_exist(self) -> None:
         """Check if the specified tables exist in the YDB database."""
-        async with YDBAsync.Driver(
+        async_driver = YDBAsync.Driver(
             endpoint=self.driver_config.endpoint,
             database=self.driver_config.database,
-            root_certificates=self.driver_config.root_certificates,
+            root_certificates=self._root_certificates,
             credentials=self.driver_config.credentials,
-        ) as driver:
+        )
+        async with async_driver as driver:
             try:
                 await driver.wait(
                     fail_fast=self.__fail_fast,
                     timeout=self.__timeout,
                 )
-                schema = YDBSchemeClient(driver)
+                schema = YDBSchemeClient(async_driver)
                 results = []
                 for t in self.tables:
                     results.append(
@@ -115,7 +122,7 @@ class AsyncYDBOperations:
         async with YDBAsync.Driver(
             endpoint=self.driver_config.endpoint,
             database=self.driver_config.database,
-            root_certificates=self.driver_config.root_certificates,
+            root_certificates=self._root_certificates,
             credentials=self.driver_config.credentials,
         ) as driver:
             try:

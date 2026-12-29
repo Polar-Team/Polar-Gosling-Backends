@@ -66,6 +66,12 @@ def ydb_container() -> (  # type: ignore[no-any-unimported]
     grpc_port = 2136
     with (
         DockerContainer(image, hostname="localhost")
+        # `local-ydb` stable tags are linux/amd64-only; on ARM64 hosts
+        # (Apple Silicon) request the amd64 platform explicitly so Docker
+        # runs it under Rosetta/QEMU emulation instead of warning about a
+        # platform mismatch (same fix as `platform: linux/amd64` in
+        # compose/docker-compose.yml).
+        .maybe_emulate_amd64()
         .with_bind_ports(grpc_port, grpc_port)
         .with_env("YDB_USE_IN_MEMORY_PDISKS", "true")
         .with_env("GRPC_PORT", str(grpc_port)) as container

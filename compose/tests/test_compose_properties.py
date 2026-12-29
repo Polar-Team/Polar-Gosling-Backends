@@ -797,7 +797,10 @@ def test_depends_on_graph(
 # exclusively from the closed set {seed, triggers, with-triggers, debug}.
 #
 # Specifically from the design and implementation:
-#   - `seed`             → profile `seed`
+#   - `seed`             → no profile (happy-path): mothergoose-api/-worker
+#     and uglyfox-worker `depends_on` it, and a profile-gated dependency
+#     makes a plain `docker compose up`/`config` (no profiles active)
+#     invalid: `depends on undefined service "seed"`.
 #   - `trigger-emulator` → profile `with-triggers`
 #   - No service uses a profile outside the allowed closed set.
 #
@@ -819,13 +822,15 @@ _HAPPY_PATH_SERVICES: frozenset[str] = frozenset(
         "mothergoose-api",
         "mothergoose-worker",
         "uglyfox-worker",
+        # Mandatory one-shot dependency of the app services above; must not
+        # be profile-gated or plain `docker compose up` is invalid.
+        "seed",
     }
 )
 
 # Expected profile assignments for non-happy-path services.
 # Each maps service name → expected set of profiles.
 _EXPECTED_PROFILE_ASSIGNMENTS: Dict[str, frozenset[str]] = {
-    "seed": frozenset({"seed"}),
     "trigger-emulator": frozenset({"triggers", "with-triggers"}),
 }
 
@@ -868,15 +873,16 @@ def test_profile_assignment(
 
     * Happy-path services (``ydb``, ``localstack``, ``celery-broker``,
       ``nest-git``, ``mothergoose-api``, ``mothergoose-worker``,
-      ``uglyfox-worker``) have no ``profiles:`` key or an empty list.
-    * ``seed`` is assigned to profile ``{seed}``.
+      ``uglyfox-worker``, ``seed``) have no ``profiles:`` key or an empty
+      list. ``seed`` is happy-path because the app services depend on it —
+      a profile-gated dependency breaks plain `docker compose up`.
     * ``trigger-emulator`` is assigned to a subset of
       ``{triggers, with-triggers}``.
     * No service uses a profile outside the closed allowed set
       ``{seed, triggers, with-triggers, debug}``.
 
     The ``COMPOSE_PROFILES`` environment variable is set to
-    ``seed,with-triggers`` so that all profiled services are included in the
+    ``with-triggers`` so that all profiled services are included in the
     resolved config output (otherwise ``docker compose config`` omits them).
     """
     if not docker_compose_available:

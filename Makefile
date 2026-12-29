@@ -221,7 +221,6 @@ uf-bump-version-major:
 # ==============================================================================
 
 COMPOSE := docker compose -f compose/docker-compose.yml
-PROFILES_UP := --profile seed
 
 # _preflight — guard that docker and docker compose are available on PATH.
 # Exits 1 with an error naming the missing dependency. Checks complete well
@@ -233,7 +232,7 @@ define _preflight
 		{ echo "ERROR: 'docker compose' plugin not found"; exit 1; }
 endef
 
-.PHONY: compose-up compose-down compose-reset compose-logs compose-ps compose-smoke compose-clean compose-seed compose-config compose-check
+.PHONY: compose-up compose-up-all compose-down compose-reset compose-logs compose-ps compose-smoke compose-clean compose-seed compose-config compose-check
 
 # ------------------------------------------------------------------------------
 # compose-down: Stop and remove containers, preserve volumes.
@@ -242,16 +241,29 @@ endef
 compose-down:
 	$(_preflight)
 	@echo "Stopping Cloud Stack (preserving volumes)..."
-	$(COMPOSE) --profile seed --profile with-triggers down
+	$(COMPOSE) --profile with-triggers down
 
 # ------------------------------------------------------------------------------
-# compose-up-all: Start Cloud_Stack with all profiles (seed + with-triggers).
+# compose-up: Start the default Cloud Stack (seed is a mandatory dependency
+# of the app services and is NOT profile-gated; see docker-compose.yml).
+# ------------------------------------------------------------------------------
+compose-up:
+	$(_preflight)
+	@echo "Starting Cloud Stack (default services)..."
+	$(COMPOSE) up -d --wait --wait-timeout 180 || \
+		{ \
+			echo "ERROR: compose-up failed. mothergoose-api last health: $$(docker inspect --format='{{.State.Health.Status}}' pg-stack-mothergoose-api 2>/dev/null || echo 'unknown')"; \
+			exit 1; \
+		}
+
+# ------------------------------------------------------------------------------
+# compose-up-all: Start Cloud_Stack including the `with-triggers` profile.
 # Includes the trigger-emulator and full pipeline.
 # ------------------------------------------------------------------------------
 compose-up-all:
 	$(_preflight)
-	@echo "Starting Cloud Stack with all profiles (seed + with-triggers)..."
-	$(COMPOSE) --profile seed --profile with-triggers up -d --wait --wait-timeout 180 || \
+	@echo "Starting Cloud Stack with the with-triggers profile..."
+	$(COMPOSE) --profile with-triggers up -d --wait --wait-timeout 180 || \
 		{ \
 			echo "ERROR: compose-up-all failed. mothergoose-api last health: $$(docker inspect --format='{{.State.Health.Status}}' pg-stack-mothergoose-api 2>/dev/null || echo 'unknown')"; \
 			exit 1; \
@@ -264,7 +276,7 @@ compose-up-all:
 compose-reset:
 	$(_preflight)
 	@echo "Resetting Cloud Stack (removing volumes)..."
-	$(COMPOSE) down -v
+	$(COMPOSE) --profile with-triggers down -v
 	$(MAKE) compose-up
 
 # ------------------------------------------------------------------------------
@@ -284,7 +296,9 @@ compose-smoke:
 	$(_preflight)
 	@RUNNING_SERVICES=$$($(COMPOSE) ps --services --filter status=running); \
 	if [ -z "$$RUNNING_SERVICES" ]; then \
-		echo "ERROR: Cloud Stack is not running"; \
+		echo "ERROR: Cloud Stack is not running - smoke_test.py needs a running stack. Start it with:"; \
+		echo "  make compose-up        # default stack (seed runs by default)"; \
+		echo "  make compose-up-all    # default stack + trigger-emulator, then re-run make compose-smoke"; \
 		exit 1; \
 	fi
 	cd compose && \
@@ -297,10 +311,10 @@ compose-smoke:
 # ------------------------------------------------------------------------------
 compose-smoke-triggers:
 	$(_preflight)
-	@RUNNING_SERVICES=$$($(COMPOSE) --profile seed --profile with-triggers ps --services --filter status=running); \
+	@RUNNING_SERVICES=$$($(COMPOSE) --profile with-triggers ps --services --filter status=running); \
 	if [ -z "$$RUNNING_SERVICES" ]; then \
 		echo "ERROR: Cloud Stack (with-triggers) is not running. Start with:"; \
-		echo "  COMPOSE_PROFILES=seed,with-triggers make compose-up"; \
+		echo "  make compose-up-all"; \
 		exit 1; \
 	fi
 	cd compose && \

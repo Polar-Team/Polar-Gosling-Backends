@@ -376,6 +376,11 @@ services:
 
   ydb:
     image: cr.yandex/yc/yandex-docker-local-ydb:latest
+    # Local YDB stable images are linux/amd64-only; pin the platform so
+    # Apple Silicon hosts run it under Rosetta/QEMU emulation instead of
+    # warning "image platform (linux/amd64) does not match host platform
+    # (linux/arm64/...)". See compose/docker-compose.yml for details.
+    platform: linux/amd64
     ports:
       - "2136:2136"
       - "8765:8765"

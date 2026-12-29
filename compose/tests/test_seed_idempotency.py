@@ -305,6 +305,12 @@ def ydb_endpoint_database() -> Generator[Tuple[str, str], None, None]:
     grpc_port = 2136
     container = (
         DockerContainer("ydbplatform/local-ydb:latest", hostname="localhost")
+        # `local-ydb` stable tags are linux/amd64-only; on ARM64 hosts
+        # (Apple Silicon) request the amd64 platform explicitly so Docker
+        # runs it under Rosetta/QEMU emulation instead of warning about a
+        # platform mismatch (same fix as `platform: linux/amd64` in
+        # compose/docker-compose.yml).
+        .maybe_emulate_amd64()
         .with_bind_ports(grpc_port, grpc_port)
         .with_env("YDB_USE_IN_MEMORY_PDISKS", "true")
         .with_env("GRPC_PORT", str(grpc_port))

@@ -47,6 +47,19 @@ services:
   ydb:
     container_name: pg-stack-ydb
     image: ydbplatform/local-ydb:${YDB_IMAGE_TAG:?set YDB_IMAGE_TAG in .env}
+    # Stable `local-ydb` tags (e.g. 25.4.1, 26.x) are published for
+    # linux/amd64 only — upstream multi-arch (amd64+arm64) publishing
+    # currently covers only the floating `nightly`/`trunk` tags, which this
+    # stack must not use (pinned, reproducible tags; see check_compose.py).
+    # Pinning the platform explicitly silences Docker's
+    # "requested image's platform (linux/amd64) does not match the detected
+    # host platform (linux/arm64/...)" warning on Apple Silicon and makes
+    # the emulation intentional: Docker Desktop (Rosetta 2), OrbStack, or
+    # Colima (`--vm-type=vz --vz-rosetta`) run the amd64 binary under
+    # emulation, exactly as upstream's own `docker run --platform
+    # linux/amd64` docs prescribe. On linux/amd64 hosts (CI) this is a no-op.
+    # Drop this pin once a pinned stable tag ships a multi-arch index.
+    platform: linux/amd64
     restart: unless-stopped
     hostname: ydb
     environment:
@@ -66,11 +79,16 @@ services:
       start_period: 120s
       retries: 12
     logging: *default-logging
-    # ydb needs more headroom than the shared default (Fix 5).
+    # ydb needs more headroom than the shared default (Fix 5). The limit
+    # must also cover amd64 emulation overhead on ARM64 hosts: measured
+    # cgroup peak under emulation is ~2.4GiB (steady ~2GiB), so the old 1g
+    # limit OOM-killed the emulated `ydbd` (exit -9, even for `/ydbd -V`)
+    # and restart-looped the container; 3g starts healthy in seconds.
+    # (Compose sets swap == memory, i.e. no swap spill raising this.)
     deploy:
       resources:
         limits:
-          memory: 1g
+          memory: 3g
         reservations:
           memory: 256m
   # --- localstack ---------------------------------------------------------
@@ -97,12 +115,23 @@ services:
     # the named volume was wasted disk I/O and misleading.
     networks:
       - pg-stack-net
+    # Healthcheck via python3, NOT curl: current `localstack/localstack`
+    # slim images ship neither curl nor wget, so a curl probe fails with
+    # `exec: "curl": executable file not found in $PATH` and the container
+    # stays unhealthy forever, blocking every `service_healthy` dependent
+    # (seed, mothergoose-*, uglyfox-worker). LocalStack itself is a Python
+    # app, so python3 is guaranteed present. The "Docker not available"
+    # startup log line is also expected here: no docker.sock is mounted
+    # (deliberately — it grants host-root-equivalent access and its path
+    # varies by Docker backend), and only Lambda execution needs Docker.
+    # SERVICES above excludes lambda, and s3/sqs/events/secretsmanager all
+    # report "available" without it.
     healthcheck:
       test:
         - CMD
-        - curl
-        - -fsS
-        - http://localhost:4566/_localstack/health
+        - python3
+        - -c
+        - 'import urllib.request; urllib.request.urlopen("http://localhost:4566/_localstack/health", timeout=5)'
       interval: 5s
       timeout: 5s
       start_period: 60s
@@ -183,8 +212,15 @@ services:
         MG_IMAGE_TAG: ${MG_IMAGE_TAG:-dev}
     image: pg-stack/seed:${MG_IMAGE_TAG:-dev}
     restart: "no"
-    profiles:
-      - seed
+    # NOTE: deliberately NOT profile-gated. mothergoose-api/-worker and
+    # uglyfox-worker all `depends_on: seed (service_completed_successfully)`,
+    # and a profile-gated dependency makes the whole project invalid for a
+    # plain `docker compose up`/`config` without that profile active:
+    #   service "mothergoose-api" depends on undefined service "seed":
+    #   invalid compose project
+    # Seed is one-shot and idempotent, so default-on is safe; only
+    # trigger-emulator stays behind the `with-triggers` profile (nothing
+    # depends on it).
     depends_on:
       ydb:
         condition: service_healthy

@@ -7,7 +7,7 @@ on:
 
 env:
   # Base images used in Dockerfiles — single source of truth for version queries
-  BUILDER_IMAGE: "ghcr.io/astral-sh/uv:0.11-python3.13-trixie-slim"
+  BUILDER_IMAGE: "ghcr.io/astral-sh/uv:0.14-python3.13-trixie-slim"
   RUNTIME_IMAGE: "python:3.13-slim-trixie"
 
   # Packages per Dockerfile stage
